@@ -25,4 +25,3 @@ thiserror.workspace = true
 # 宿主本身不依赖它们——依赖方向必须保持是「后端实现 → runtime trait ← host」。
 [dev-dependencies]
 originlang-ext-runtime-quickjs.workspace = true
-originlang-ext-runtime-process.workspace = true

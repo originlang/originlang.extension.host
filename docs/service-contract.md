@@ -1,10 +1,12 @@
 # Host 服务契约
 
-契约版本：`1.1`。编写日期：2026-11-05。冻结日期：2026-11-06。修订日期：2026-11-08。状态：已冻结。对应工作包 H01。
+契约版本：`2.0`。编写日期：2026-11-05。冻结日期：2026-11-06。修订日期：2026-12-02。状态：已冻结。对应工作包 H01。
 
 本文定义独立 Host 服务对外**可观察的行为**：入口、参数、配置优先级、目录、发现与就绪、握手与版本、帧规则、鉴权、错误关联、关闭与退出、实例归属。消费者（CLI、HomeWorld、Desktop）应按本文实现，不应从当前实现代码反推约定。
 
 修订 `1.1` 只改服务入口可执行文件名（`oext-host` → `ol-host`），并补充迁移说明（第 1.2 节）。协议本身未变：`protocolVersion` 仍为 `"1"`，`host.*` 方法名、错误码、退出码、`OEXT_*` 环境变量与安装根目录布局全部保持原样，因此这是**命名与交付**变更，不是协议主版本变更。
+
+修订 `2.0` 移除进程外 sandbox 后端：`--backend` 不再接受 `sandbox`，`OEXT_SANDBOX_BIN` 不再读取，`host.hello` 不再返回 `sandbox` 字段，`backends` 只报告 `quickjs`/`dylib`。`protocolVersion` 仍为 `"1"`，其余方法、错误码、退出码与目录布局不变；删除字段与参数取值属于契约主版本变更，因此版本号升为 `2.0`。
 
 约定：
 
@@ -18,12 +20,11 @@
 | --- | --- |
 | 可执行文件 | `ol-host`（Windows 为 `ol-host.exe`） |
 | 子命令 | 无。行为完全由启动参数决定 |
-| 同包执行体 | `oext-sandbox`（可选）。当前发布包不附带，宿主按第 3.4 节发现；它不单独作为服务入口 |
 | 版本输出 | `--version` 打印 `<hostVersion>` 一行到 stdout，退出码 `0` |
 | 帮助 | `--help` 打印用法到 stdout，退出码 `0` |
 | 未知参数 | 打印用法到 stderr，退出码 `2` |
 
-消费者不得硬编码其他二进制名称，也不得把 `oext-sandbox` 当作 Host 服务启动。版本 `1` 曾使用 `oext-host`，该名称已取消且不提供兼容别名，迁移方式见第 1.2 节。
+消费者不得硬编码其他二进制名称。发布包只包含 Host 服务入口。版本 `1` 曾使用 `oext-host`，该名称已取消且不提供兼容别名，迁移方式见第 1.2 节。
 
 ### 1.1 参数
 
@@ -34,7 +35,7 @@
 | `--port` | `0..=65535` | `0` | `0` 表示由系统分配，实际端口写入发现文件；仅 `tcp`/`http` |
 | `--home` | 路径 | 见 3.1 | 安装根目录 |
 | `--config` | 路径 | 见 2.2 | 配置文件 |
-| `--backend` | `auto` \| `sandbox` \| `quickjs` \| `dylib` | `auto` | 扩展执行后端 |
+| `--backend` | `auto` \| `quickjs` \| `dylib` | `auto` | 扩展执行后端 |
 | `--require-signature` | 标志 | 关 | 拒绝未签名或签名不可信的包 |
 | `--log-level` | `error` \| `warn` \| `info` \| `debug` \| `trace` | `info` | 诊断输出级别 |
 | `--no-startup` | 标志 | 关 | 不加载声明 `onStartup` 的扩展 |
@@ -54,7 +55,7 @@
 1. 把启动路径与下载校验中的 `oext-host`（Windows `oext-host.exe`）替换为 `ol-host`（`ol-host.exe`），并读取发布清单的 `entry` 字段而不是自行拼名字。
 2. 若本地缓存或安装目录里仍留着旧二进制，删除它，避免 PATH 上的旧文件被误启动。
 3. 保留 `OEXT_*` 环境变量、`--home`/`--transport` 等参数与 `host.*` 方法名不变；发现文件仍位于 `<root>/run/host.json`，因此新旧实例会落进同一单例范围——升级时必须先停旧实例。
-4. 发布清单 `schemaVersion` 从 `1` 升为 `2`，旧解析器必须升级后再校验新包（见发布契约第 5 节）。
+4. 发布清单 `schemaVersion` 从 `1` 升为 `2`，当前为 `3`；旧解析器必须升级后再校验新包（见发布契约第 5 节）。
 
 宿主侧不保留旧名兼容：以 `oext-host` 启动的脚本会直接得到「文件不存在」，而不是「已弃用」提示，这是有意的——静默别名会让消费者永久停留在旧契约上。
 
@@ -83,7 +84,6 @@
 | `OEXT_HOME` | `home` | 安装根目录 |
 | `OEXT_CONFIG` | 配置文件路径 | 低于 `--config` |
 | `OEXT_STATE_DIR` | 发现文件与锁目录 | 测试与便携场景；见 3.2 |
-| `OEXT_SANDBOX_BIN` | 沙箱执行体路径 | 必须存在，否则启动失败 |
 | `OEXT_BACKEND` | `backend` | |
 | `OEXT_REQUIRE_SIGNATURE` | `require_signature` | `1`/`true` 为真 |
 | `OEXT_LOG_LEVEL` | `log_level` | |
@@ -123,10 +123,6 @@ Host 不读取 `BOOTIDEA_*`。CLI 在迁移期可继续接受 `BOOTIDEA_HOME` �
 - 发现文件写入是原子的（临时文件 + 重命名），读取方不会看到半份文档。
 - Unix 上 `run/` 权限 `0700`、`host.json` 权限 `0600`；Windows 依赖用户目录 ACL。
 
-### 3.4 沙箱发现
-
-按顺序：`OEXT_SANDBOX_BIN` 指向的文件 > 与 Host 可执行文件同目录的 `oext-sandbox`（Windows `oext-sandbox.exe`）。**不从 `PATH` 查找**：隔离能力不能由环境路径顺序决定。找不到时 `--backend sandbox` 启动失败；`--backend auto` 跳过沙箱后端，其余后端可用，并在 `host.hello` 的 `sandbox` 字段报告 `null`。
-
 ## 4. 就绪、握手与版本
 
 ### 4.1 就绪判定
@@ -155,9 +151,8 @@ Host 不读取 `BOOTIDEA_*`。CLI 在迁移期可继续接受 `BOOTIDEA_HOME` �
   "protocolVersion":"1",
   "apiVersion":"1",
   "abiVersion":1,
-  "runtime":"sandbox|quickjs|dylib|router",
-  "backends":["sandbox","quickjs","dylib"],
-  "sandbox":{"version":"0.1.0","path":"..."},
+  "runtime":"quickjs|dylib|router",
+  "backends":["quickjs","dylib"],
   "root":"/path/to/root",
   "startedAt":1762300000
 }}
@@ -165,7 +160,7 @@ Host 不读取 `BOOTIDEA_*`。CLI 在迁移期可继续接受 `BOOTIDEA_HOME` �
 
 强制规则：
 
-- `protocolVersion`、`apiVersion` 为字符串，`abiVersion` 为整数，`sandbox` 在沙箱不可用时为 `null`。
+- `protocolVersion`、`apiVersion` 为字符串，`abiVersion` 为整数；`backends` 列出当前二进制实际注册的后端。
 - 缺失 `params.protocolVersion` 视为 `0`，按不兼容处理。
 - 兼容判定只看 `protocolVersion` 的主版本：客户端与宿主主版本相同即兼容。
 - `host.info` 保留为诊断方法，返回与 `host.hello` 相同的对象；它**不**承担协商，客户端不得用它替代握手。
@@ -207,7 +202,7 @@ Host 不读取 `BOOTIDEA_*`。CLI 在迁移期可继续接受 `BOOTIDEA_HOME` �
 | 场景 | 规定 |
 | --- | --- |
 | 宿主级 RPC 超时 | 无。宿主不主动中断已接受的调用 |
-| 扩展调用 | 受清单 `limits.timeoutMs` 约束；沙箱另加 2 秒收尸预算，超时后实例退役 |
+| 扩展调用 | 受清单 `limits.timeoutMs` 约束；超时后实例退役 |
 | `tcp` 连接空闲 | 300 秒读超时后关闭该连接 |
 | 探活 | 客户端连接与首个响应各自不超过 1 秒 |
 | 客户端 | 必须自设截止时间；管理类方法建议 30 秒，调用扩展按清单超时另加 5 秒 |
@@ -283,11 +278,10 @@ Host 不读取 `BOOTIDEA_*`。CLI 在迁移期可继续接受 `BOOTIDEA_HOME` �
 1. 停止接受新请求：`http` 返回 `503`，`stdio`/`tcp` 返回 `-32022`（`data.reason = "stopping"`）。
 2. 停止定时任务调度。
 3. 各扩展实例 `deactivate`/`shutdown`。
-4. 终止残留沙箱子进程（Job Object / 进程组）。
-5. 删除本实例的 `host.json`，只释放自己持有的锁。
-6. flush stdout 后退出。
+4. 删除本实例的 `host.json`，只释放自己持有的锁。
+5. flush stdout 后退出。
 
-优雅期 5 秒；超时则强杀子进程并以 `1` 退出。
+优雅期 5 秒；超时则强制结束进程并以 `1` 退出。
 
 ### 9.3 退出码
 
@@ -316,7 +310,7 @@ Host 不读取 `BOOTIDEA_*`。CLI 在迁移期可继续接受 `BOOTIDEA_HOME` �
 | CLI | 移除宿主装配与 `serve` 服务端实现，改为下载/启动/连接 `ol-host`（原名 `oext-host`，见 1.2）；`serve` 命令迁移或删除（C01/C03） |
 | HomeWorld | 下载源与启动参数改为 `ol-host`；发现文件按根目录计算；不再下载 CLI（F01） |
 | Desktop | 按状态机区分未安装、未连接、连接中、已连接、失败（DT2/DT3） |
-| 发布清单 | 入口固定为 `ol-host`，由发布契约（版本 2）定义包内布局与校验 |
+| 发布清单 | 入口固定为 `ol-host`，由发布契约（版本 3）定义包内布局与校验 |
 
 ## 12. 实现缺口清单
 
@@ -328,7 +322,7 @@ Host 不读取 `BOOTIDEA_*`。CLI 在迁移期可继续接受 `BOOTIDEA_HOME` �
 | --- | --- | --- | --- |
 | M-01 | 独立入口 `ol-host` 承载服务 | **已实现**：`apps/host` 独立二进制，`--version`/`--help`/stdio 冒烟通过 | H03 |
 | M-02 | 单例与发现文件按根目录隔离（`<root>/run/`） | **已实现并验证**：同根目录第二实例退出 `3` 并报持有者 pid；`host.json` 权限 `0600`；退出后 `run/` 清空 | H03 |
-| M-03 | `host.hello` 握手与 `protocolVersion`/`abiVersion`/`sandbox` 字段 | **已实现并验证**：握手响应含全部字段，`host.info` 同源 | H03 |
+| M-03 | `host.hello` 握手与 `protocolVersion`/`abiVersion` 字段 | **已实现并验证**：握手响应含全部字段，`host.info` 同源 | H03 |
 | M-04 | 版本不兼容返回 `-32023` 并拒绝连接 | **已实现并验证**：主版本不匹配返回 `-32023` 且关闭连接 | H03 |
 | M-05 | 关闭中返回 `-32022` 且顺序固定、5 秒优雅期 | **部分**：统一关闭入口与停止标志已就位，`http` 关闭中返回 `503`；未实现 5 秒优雅期、超时强杀兜底与 stdio/tcp 的 `-32022` `stopping` 响应 | H03 |
 | M-06 | 退出码区分配置/实例冲突/协议致命 | **已实现并验证**：`0`/`2`/`3` 已实测，`4` 由 stdio 帧错误路径返回（未构造实测） | H03 |
@@ -342,9 +336,9 @@ Host 不读取 `BOOTIDEA_*`。CLI 在迁移期可继续接受 `BOOTIDEA_HOME` �
 | H01 验收项 | 本文位置 | 判定方式 |
 | --- | --- | --- |
 | 明确版本拒绝 | 4.2、4.3、4.4 | 用不兼容 `protocolVersion` 握手，收到 `-32023` 且连接关闭 |
-| 明确 EOF 行为 | 9.1、9.2 | 关闭 stdio 的 stdin，进程清理子进程、删除发现文件、退出 `0` |
+| 明确 EOF 行为 | 9.1、9.2 | 关闭 stdio 的 stdin，进程完成清理、删除发现文件、退出 `0` |
 | 明确超时行为 | 5.1 | 扩展超时返回 `-32003`；空闲 `tcp` 连接 300 秒后被关闭 |
 | 明确退出语义 | 9.3 | 分别构造配置错误、实例冲突、绑定失败、帧错误，核对退出码 |
 | 明确网络鉴权行为 | 6 | 无令牌/错误令牌被拒绝且不泄露令牌；`0600` 发现文件；令牌不进日志 |
 
-自动化参考实现：发布包冒烟（`--version`、`host.hello`、`host.info`、stdio EOF、stdout 纯净性、缺沙箱时的后端报告）见 `.github/scripts/smoke_host.py`，与发布契约第 10 节一一对应；`-32023`、单例与退出码亦由 `cargo test` 覆盖主机侧逻辑。
+自动化参考实现：发布包冒烟（`--version`、`host.hello`、`host.info`、stdio EOF、stdout 纯净性、后端列表不含已移除的 `sandbox`）见 `.github/scripts/smoke_host.py`，与发布契约第 10 节一一对应；`-32023`、单例与退出码亦由 `cargo test` 覆盖主机侧逻辑。

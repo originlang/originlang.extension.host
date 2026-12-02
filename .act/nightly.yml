@@ -75,15 +75,6 @@ jobs:
           cd /work/extension.host
           cargo build --locked --release --workspace --bins
 
-      - name: 沙箱冒烟（沙箱源码仍在本仓库，但不随 Host 包交付）
-        run: |
-          set -euo pipefail
-          cd /work/extension.host
-          test -x target/release/oext-sandbox
-          # 沙箱无命令行界面：stdin 关闭即退出 0，是不构造协议帧的最小启动检查。
-          ./target/release/oext-sandbox </dev/null
-          printf 'oext-sandbox 启动检查通过\n'
-
       - name: Host 入口冒烟
         run: |
           set -euo pipefail

@@ -4,7 +4,7 @@
 
 | 层 | 内容 | 位置 |
 | --- | --- | --- |
-| 传输层 | stdio/TCP 使用 NDJSON；HTTP 使用 POST 请求体 | `bootidea.cli` 的 `src/serve` |
+| 传输层 | stdio/TCP 使用 NDJSON；HTTP 使用 POST 请求体 | `apps/host` 的 `src/serve` |
 | 信封层 | JSON-RPC 2.0：request / notification / response | `crates/protocol` |
 | 方法层 | 三个命名空间：`extension.*`、`host.*`（管理）、`host.*`（能力面） | `crates/protocol` |
 | 语义层 | 能力标识、错误码、版本 | `crates/permission`、`crates/protocol` |
@@ -47,27 +47,11 @@
 
 | 方法 | 说明 |
 | --- | --- |
-| `extension.load` | **仅沙箱链路**：启动帧，`{source, limits{memoryBytes, stackBytes, timeoutMs}}`；应答到达即表示入口脚本求值完成 |
-| `extension.invoke` | **仅沙箱链路**：`{method, params, chain?}`，调用扩展的一个方法 |
 | `extension.register` | 上报 id/version/能力/方法列表；加载成功的标志 |
 | `extension.ping` | 存活探测 |
 | `extension.activate` | 首次激活（懒执行，`bootstrap.js` 内部完成） |
 | `extension.event` | 投递事件，参数 `{topic, payload, from?}` |
 | `extension.deactivate` / `extension.shutdown` | 清理钩子；shutdown 后实例退役 |
-
-#### 3.1.1 沙箱链路
-
-宿主 ↔ `oext-sandbox` 复用同一套 JSON-RPC 信封，因此全项目只有一种线格式。方向与角色恰好相反：
-
-```
-父进程（宿主）    ── extension.load / invoke / event / shutdown ─▶   子进程（沙箱）
-父进程（宿主）    ◀── host.*（Host API 调用）───────────────────────   子进程（沙箱）
-```
-
-- 子进程只发 `host.*`，**不发** `extension.*`；父进程只发 `extension.*`，不主动发 `host.*`。
-- 子进程不认识 `Policy`、`Storage`、安装目录——这些 crate 不在它的依赖树里，所以"自己去授权"在编译期就不成立。
-- 调用期间若收到别的帧（父进程理论上不会发），子进程以 `REJECTED` 直接拒绝，不重入引擎。
-- 子进程在超时后自行退出，父进程据此把实例判为不可用并退役；父进程另有 `timeout + 2s` 的兜底，到时直接杀进程。
 
 ### 3.2 `host.*`：管理接口（客户端 → 宿主）
 

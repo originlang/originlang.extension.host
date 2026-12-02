@@ -411,7 +411,7 @@ fn handshake(host: &Host, params: &Option<Value>) -> Result<Value, RpcError> {
             "received": requested,
         })));
     }
-    Ok(host.hello(provider::sandbox_info()))
+    Ok(host.hello())
 }
 
 fn dispatch(host: &Host, method_name: &str, params: Option<Value>) -> Outcome {
@@ -421,7 +421,7 @@ fn dispatch(host: &Host, method_name: &str, params: Option<Value>) -> Outcome {
     };
     let outcome = match method_name {
         method::HOST_INFO => Ok(host.info()),
-        method::HOST_HELLO => Ok(host.hello(provider::sandbox_info())),
+        method::HOST_HELLO => Ok(host.hello()),
         method::HOST_EXTENSION_LIST => map(host.list_json()),
         method::HOST_EXTENSION_LOAD => match require_string(&params, "id") {
             Ok(id) => to_value(host.load(&id)),

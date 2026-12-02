@@ -1,6 +1,6 @@
 // Preloaded before extension code. Everything an extension can reach is frozen
 // into `globalThis.Origin`; no host object is exposed directly, so the only way
-// out of the sandbox is the JSON string callback registered by Rust.
+// out of the engine is the JSON string callback registered by Rust.
 (() => {
   let definition = null;
   let activated = false;

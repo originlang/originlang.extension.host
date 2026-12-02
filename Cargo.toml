@@ -9,12 +9,10 @@ members = [
     "crates/session",
     "crates/runtime",
     "crates/runtime-quickjs",
-    "crates/runtime-process",
     "crates/plugin-abi",
     "crates/runtime-dylib",
     "crates/signing",
     "crates/host",
-    "apps/sandbox",
     "apps/host",
 ]
 
@@ -44,7 +42,6 @@ originlang-ext-scheduler = { path = "crates/scheduler" }
 originlang-ext-session = { path = "crates/session" }
 originlang-ext-runtime = { path = "crates/runtime" }
 originlang-ext-runtime-quickjs = { path = "crates/runtime-quickjs" }
-originlang-ext-runtime-process = { path = "crates/runtime-process" }
 originlang-ext-runtime-dylib = { path = "crates/runtime-dylib" }
 originlang-ext-plugin-abi = { path = "crates/plugin-abi" }
 originlang-ext-signing = { path = "crates/signing" }

@@ -50,7 +50,7 @@ import tomllib
 import zipfile
 from pathlib import Path
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 PACKAGE_NAME = "oext"
 ENTRY_STEM = "ol-host"
 # Cargo package that produces `bin/ol-host`; `--build` uses the same selection
@@ -237,7 +237,7 @@ def payload_files(stage: Path) -> dict[str, str]:
 
 
 def build_manifest(root: Path, stage: Path, *, version: str, host_version: str,
-                   channel: str, target: str, sandbox: str | None) -> dict:
+                   channel: str, target: str) -> dict:
     manifest = {
         "schemaVersion": SCHEMA_VERSION,
         "name": PACKAGE_NAME,
@@ -246,7 +246,6 @@ def build_manifest(root: Path, stage: Path, *, version: str, host_version: str,
         "channel": channel,
         "target": target,
         "entry": entry_name(target),
-        "sandbox": sandbox,
     }
     manifest.update(versions(root))
     manifest["files"] = payload_files(stage)
@@ -277,11 +276,8 @@ def write_checksums(stage: Path) -> None:
 
 
 def stage_package(root: Path, stage: Path, *, target: str, channel: str, version: str,
-                  host_version: str, binary: Path, build_info: dict | None = None,
-                  sandbox_binary: Path | None = None) -> dict:
-    """Stage one package. `sandbox_binary` is only passed when a sandbox is
-    actually shipped; today's release does not ship one, so the manifest says
-    `sandbox: null` and the host reports `sandbox: null` at runtime."""
+                  host_version: str, binary: Path, build_info: dict | None = None) -> dict:
+    """Stage one package: the host entry, docs, examples and the checksum chain."""
     if stage.exists():
         shutil.rmtree(stage)
     (stage / "bin").mkdir(parents=True)
@@ -289,12 +285,6 @@ def stage_package(root: Path, stage: Path, *, target: str, channel: str, version
     shutil.copyfile(binary, stage / "bin" / entry)
     if os.name != "nt":
         (stage / "bin" / entry).chmod(0o755)
-    sandbox = None
-    if sandbox_binary is not None:
-        sandbox = "oext-sandbox.exe" if "windows" in target else "oext-sandbox"
-        shutil.copyfile(sandbox_binary, stage / "bin" / sandbox)
-        if os.name != "nt":
-            (stage / "bin" / sandbox).chmod(0o755)
     copy_docs(root, stage)
     copy_examples(root, stage)
     if build_info is not None:
@@ -303,7 +293,7 @@ def stage_package(root: Path, stage: Path, *, target: str, channel: str, version
         )
     manifest = build_manifest(
         root, stage, version=version, host_version=host_version,
-        channel=channel, target=target, sandbox=sandbox,
+        channel=channel, target=target,
     )
     write_manifest(stage, manifest)
     write_checksums(stage)
@@ -364,10 +354,6 @@ def main(argv: list[str] | None = None) -> int:
         "--verify", action="store_true",
         help="verify the archive and smoke-accept it (same scripts CI runs)",
     )
-    parser.add_argument(
-        "--sandbox-binary",
-        help="path to a built oext-sandbox; omit it to ship a package with sandbox: null",
-    )
     parser.add_argument("--release-tag", default=os.environ.get("RELEASE_TAG", ""))
     parser.add_argument("--commit", default=os.environ.get("GITHUB_SHA", ""))
     parser.add_argument("--run-id", default=os.environ.get("GITHUB_RUN_ID", ""))
@@ -421,7 +407,6 @@ def main(argv: list[str] | None = None) -> int:
     manifest = stage_package(
         root, stage, target=target, channel=args.channel, version=version,
         host_version=host_version, binary=binary, build_info=build_info,
-        sandbox_binary=from_root(args.sandbox_binary) if args.sandbox_binary else None,
     )
     archive = create_archive(stage, from_root(args.dist), target)
     sidecar = write_sidecar(archive)

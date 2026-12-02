@@ -2,9 +2,8 @@
 //!
 //! The host orchestrates lifecycle, authorization and storage; it never assumes
 //! how extension code runs. A backend implements [`Runtime`] and produces
-//! instances through a [`RuntimeProvider`]. Two backends use this contract: an
-//! in-process QuickJS worker and an out-of-process sandbox; the host cannot tell
-//! them apart.
+//! instances through a [`RuntimeProvider`]. The QuickJS worker and the dynamic
+//! library loader both use this contract; the host cannot tell them apart.
 //!
 //! The contract is intentionally narrow: registration, invocation, event
 //! delivery, shutdown. Everything else an extension can do must travel through

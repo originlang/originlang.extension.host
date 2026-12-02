@@ -262,7 +262,6 @@ dependencies = [
  "originlang-ext-plugin-abi",
  "originlang-ext-protocol",
  "originlang-ext-runtime",
- "originlang-ext-runtime-process",
  "originlang-ext-runtime-quickjs",
  "originlang-ext-scheduler",
  "originlang-ext-session",
@@ -282,7 +281,6 @@ dependencies = [
  "originlang-ext-protocol",
  "originlang-ext-runtime",
  "originlang-ext-runtime-dylib",
- "originlang-ext-runtime-process",
  "originlang-ext-runtime-quickjs",
  "originlang-ext-session",
  "originlang-ext-signing",
@@ -347,31 +345,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "originlang-ext-runtime-process"
-version = "0.1.0"
-dependencies = [
- "originlang-ext-protocol",
- "originlang-ext-runtime",
- "serde_json",
-]
-
-[[package]]
 name = "originlang-ext-runtime-quickjs"
 version = "0.1.0"
 dependencies = [
  "originlang-ext-protocol",
  "originlang-ext-runtime",
  "rquickjs",
- "serde_json",
-]
-
-[[package]]
-name = "originlang-ext-sandbox"
-version = "0.1.0"
-dependencies = [
- "originlang-ext-protocol",
- "originlang-ext-runtime",
- "originlang-ext-runtime-quickjs",
  "serde_json",
 ]
 

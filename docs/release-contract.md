@@ -1,8 +1,8 @@
 # Host 发布契约
 
-契约版本：`2`。编写日期：2026-11-06。最近修订：2026-11-08。状态：已冻结（版本 2）。对应工作包 H02。
+契约版本：`3`。编写日期：2026-11-06。最近修订：2026-12-02。状态：已冻结（版本 3）。对应工作包 H02。
 
-本文定义独立 Host 服务**发布产物的可观察约定**：平台与架构、入口名称、包内文件布局、完整性校验、协议/插件 ABI/沙箱兼容矩阵，并附完整清单样例与不兼容样例。消费者（CLI、HomeWorld、Desktop）按本文下载、校验、安装、启动 Host，不硬编码未约定的二进制名称，也不从当前实现反推包结构。
+本文定义独立 Host 服务**发布产物的可观察约定**：平台与架构、入口名称、包内文件布局、完整性校验、协议/插件 ABI 兼容矩阵，并附完整清单样例与不兼容样例。消费者（CLI、HomeWorld、Desktop）按本文下载、校验、安装、启动 Host，不硬编码未约定的二进制名称，也不从当前实现反推包结构。
 
 约定：
 
@@ -15,6 +15,7 @@
 | --- | --- | --- |
 | `1` | 2026-11-06 | 首次冻结。入口 `oext-host`，清单 `schemaVersion` 为 `1`。 |
 | `2` | 2026-11-08 | 服务入口更名为 `ol-host`；清单升为 `schemaVersion: 2` 并取消循环校验（详见第 4、5 节）；明确本渠道包不附带沙箱（`sandbox: null`）；新增 `hostVersion` 字段与冒烟验收章节（第 10 节）。 |
+| `3` | 2026-12-02 | 移除进程外 sandbox 后端；清单升为 `schemaVersion: 3` 并删除 `sandbox` 字段；发布包只包含服务入口 `bin/ol-host`，不再有独立执行体。 |
 
 版本 `1` 的 `checksums` 字段要求清单记录 `SHA256SUMS` 自身的哈希，而 `SHA256SUMS` 又需覆盖包内全部文件（含 `manifest.json`），两者互相包含哈希，任何实现都无法生成或验证。版本 `2` 以「归档哈希 → `SHA256SUMS` → 清单 → 载荷」的单向链取代它，因此该字段被移除而非改名。
 
@@ -35,21 +36,19 @@
 | 产物 | 说明 |
 | --- | --- |
 | `bin/ol-host`（Windows `bin/ol-host.exe`） | 独立服务入口，唯一对外服务进程 |
-| `bin/oext-sandbox`（Windows `bin/oext-sandbox.exe`） | 进程外沙箱执行体；**本渠道包不附带**，见下 |
 
-交付范围（2026-11-08）：当前只交付服务入口 `bin/ol-host`。`oext-sandbox` 的源码仍在本仓库，但**不作为本次交付内容**，发布包不含该执行体，清单固定 `sandbox: null`。下文关于沙箱的布局与校验规则仅在未来实际包含该执行体时适用。
+交付范围（2026-12-02）：发布包只交付服务入口 `bin/ol-host`，不包含任何独立执行体。扩展在宿主进程内执行，宿主不声称进程隔离。
 
 强制规则：
 
 - 服务入口固定为 `ol-host`，消费者不得硬编码其他二进制名称，也不得再使用旧名称 `oext-host`（版本 `1` 的入口名，已取消，不提供兼容别名）。
-- `oext-sandbox` 是执行体，不是服务入口；消费者不得把它当作 Host 启动，也不得从 `PATH` 猜测它的位置。
-- 包内是否包含 `oext-sandbox` 必须与清单一致：清单 `sandbox` 为 `null` 时包内不得有该文件，消费者不得据此启用进程外沙箱后端；`sandbox` 为文件名时 `bin/` 下必须真实存在该文件，否则包校验失败。
-- 不含沙箱时 Host 仍必须能启动、握手、报告可用后端并正常退出；`host.hello` 的 `sandbox` 字段为 `null`，`backends` 不含 `sandbox`。宿主不得把「未附带沙箱」表述为具备进程隔离能力。
+- 包内不得包含独立执行体；消费者只从 `bin/ol-host` 启动服务。
+- Host 必须能启动、握手、报告可用后端并正常退出；`backends` 只报告 `quickjs`/`dylib`。
 
 消费者适配：
 
-- CLI/HomeWorld 的下载与启动路径改为 `bin/ol-host`，并在启动失败时区分「可执行文件缺失」与「沙箱不可用」。
-- 启用进程外沙箱前必须以 `sandbox` 字段与运行期 `host.hello` 双重确认；`sandbox: null` 或握手返回 `null` 时退回声明式后端（`quickjs`/`dylib`）或提示用户单独安装沙箱。
+- CLI/HomeWorld 的下载与启动路径改为 `bin/ol-host`，启动失败时报告可执行文件缺失。
+- 只使用 `quickjs`/`dylib` 后端；不要假定存在进程外执行能力。
 
 ## 3. 包内文件布局
 
@@ -57,7 +56,6 @@
 oext-<version>-<target>.tar.gz / .zip
 └── oext-<version>-<target>/
     ├── bin/ol-host              # 服务入口（Unix 0755；Windows 同级为 ol-host.exe）
-    ├── bin/oext-sandbox         # 可选；本渠道包不包含
     ├── manifest.json            # 本清单（包元数据 + 兼容矩阵 + 载荷校验）
     ├── SHA256SUMS               # 包内除自身外全部文件的 sha256（含 manifest.json）
     ├── build-info.json          # 仅 nightly：提交、运行编号、目标平台
@@ -67,7 +65,7 @@ oext-<version>-<target>.tar.gz / .zip
 
 强制规则：
 
-- 入口必须真实存在于 `bin/` 下并被清单覆盖；清单声明了 `sandbox` 就要求 `bin/oext-sandbox` 真实存在，否则包校验失败。
+- 入口必须真实存在于 `bin/` 下并被清单覆盖。
 - 清单与校验和必须位于包根，便于消费者在解包前读取。
 - 不得在包内放日志、运行时状态、发现文件或单例锁（`logs/`、`run/`、`state/`、`data/`、`*.log` 一律拒绝）——这些是运行期产物，属于安装根目录，不属于发布包。
 - 归档名与顶层目录名必须一致，且都以目标三元组结尾；消费者据此判定平台。
@@ -78,14 +76,13 @@ oext-<version>-<target>.tar.gz / .zip
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
-| `schemaVersion` | 整数 | 清单格式版本，当前 `2` |
+| `schemaVersion` | 整数 | 清单格式版本，当前 `3` |
 | `name` | 字符串 | 发布名，固定 `oext` |
 | `version` | 字符串 | 包版本（含 `-nightly.<run>.<sha8>` 等预发布段） |
 | `hostVersion` | 字符串 | 入口可执行文件报告的版本，等于 `ol-host --version` 输出 |
 | `channel` | 字符串 | `stable` \| `nightly` |
 | `target` | 字符串 | 目标三元组 |
 | `entry` | 字符串 | 服务入口文件名，固定 `ol-host`（Windows `ol-host.exe`） |
-| `sandbox` | 字符串 \| `null` | 沙箱执行体文件名；未附带时为 `null` |
 | `protocolVersion` | 字符串 | 服务协议主版本，见服务契约第 4.2 节 |
 | `apiVersion` | 字符串 | 扩展清单 API 版本 |
 | `abiVersion` | 整数 | 插件 ABI 版本，见服务契约第 4.4 节 |
@@ -123,7 +120,7 @@ oext-<version>-<target>.tar.gz / .zip
 1. 计算归档 sha256，与外部获得的归档哈希（及 `<archive>.sha256`）比对。
 2. 解包，对 `SHA256SUMS` 中每一条目重新计算哈希并比对；确认它覆盖包内除自身外的全部文件，且包含 `manifest.json`。
 3. 读取 `manifest.json`，用其 `files` 与 `SHA256SUMS` 交叉核对；确认 `files` 未包含 `manifest.json`/`SHA256SUMS`，且与载荷集合完全一致。
-4. 核对 `entry`、`target`、`sandbox`：入口文件真实存在且被覆盖；`sandbox` 为 `null` 时包内无沙箱二进制，为文件名时该文件存在。
+4. 核对 `entry`、`target`：入口文件真实存在且被覆盖。
 5. 任一步不匹配即拒绝安装/执行，保留上一可用产物，并提供重试入口；旧版本不得被不兼容校验强行降级。
 
 参考实现：`.github/scripts/verify_package.py`（第 1 步支持 `--expected-sha256` 传入外部值）。
@@ -136,21 +133,19 @@ oext-<version>-<target>.tar.gz / .zip
 | 宿主版本 | `hostVersion` | 与 `ol-host --version` 一致；用于诊断，不参与兼容判定 |
 | 扩展清单 | `apiVersion` | 必须为 `"1"`，见协议文档清单校验 |
 | 插件 ABI | `abiVersion` | 整数；`dylib` 插件加载前比对，不匹配拒绝 `-32004` |
-| 沙箱 | `sandbox` | `null` 时 `--backend auto` 跳过沙箱后端，`host.hello` 的 `sandbox` 为 `null`；非 `null` 时文件必须存在 |
 | 目标平台 | `target` | 必须与消费者平台三元组一致，否则拒绝 |
 
 ## 7. 完整清单样例
 
 ```json
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "name": "oext",
   "version": "0.1.0",
   "hostVersion": "0.1.0",
   "channel": "stable",
   "target": "x86_64-pc-windows-msvc",
   "entry": "ol-host.exe",
-  "sandbox": null,
   "protocolVersion": "1",
   "apiVersion": "1",
   "abiVersion": 1,
@@ -183,15 +178,13 @@ c3d4...  docs/README.md
 
 ## 8. 不兼容样例（消费者必须拒绝）
 
-1. **入口不存在**：`entry` 为 `ol-host` 但包内只有 `oext-host`、`bootidea` 或 `oext-sandbox`——拒绝，入口不真实存在。
-2. **旧入口名**：`entry` 为 `oext-host`——拒绝，版本 `2` 的入口固定 `ol-host`。
-3. **沙箱缺失但声明存在**：`sandbox` 为 `oext-sandbox.exe` 但 `bin/` 下无此文件——拒绝，校验失败。
-4. **沙箱存在但声明 `null`**：包内实际带 `bin/oext-sandbox` 而清单为 `null`——拒绝，清单与包内容不一致。
-5. **校验和不匹配**：`files` 中任一 sha256 与 `SHA256SUMS` 不一致，或包内文件未被 `SHA256SUMS` 覆盖——拒绝，保留旧版本。
-6. **清单自我引用**：`files` 含 `manifest.json` 或 `SHA256SUMS`——拒绝，该清单无法自洽校验（这正是版本 `1` 的缺陷）。
-7. **协议主版本不兼容**：清单 `protocolVersion` 为 `"2"` 而客户端为 `"1"`——下载前拒绝，或握手时收到 `-32023`。
-8. **目标平台不符**：`target` 为 `x86_64-unknown-linux-gnu` 但消费者是 Windows——拒绝。
-9. **包含运行期产物**：包内出现 `run/`、`state/`、`logs/`、`*.log`——拒绝，包结构不合法。
+1. **入口不存在**：`entry` 为 `ol-host` 但包内只有 `oext-host` 或 `bootidea`——拒绝，入口不真实存在。
+2. **旧入口名**：`entry` 为 `oext-host`——拒绝，版本 `3` 的入口固定 `ol-host`。
+3. **校验和不匹配**：`files` 中任一 sha256 与 `SHA256SUMS` 不一致，或包内文件未被 `SHA256SUMS` 覆盖——拒绝，保留旧版本。
+4. **清单自我引用**：`files` 含 `manifest.json` 或 `SHA256SUMS`——拒绝，该清单无法自洽校验（这正是版本 `1` 的缺陷）。
+5. **协议主版本不兼容**：清单 `protocolVersion` 为 `"2"` 而客户端为 `"1"`——下载前拒绝，或握手时收到 `-32023`。
+6. **目标平台不符**：`target` 为 `x86_64-unknown-linux-gnu` 但消费者是 Windows——拒绝。
+7. **包含运行期产物**：包内出现 `run/`、`state/`、`logs/`、`*.log`——拒绝，包结构不合法。
 
 ## 9. 与发布链的关系
 
@@ -214,19 +207,19 @@ c3d4...  docs/README.md
 | 未知参数 | 退出码 `2`，用法写 stderr，stdout 为空 |
 | `host.hello` | 成功；`protocolVersion`/`apiVersion`/`abiVersion`/`hostVersion` 与清单一致；`root` 等于 `--home` |
 | `host.info` | 成功，且与 `host.hello` 同源（`hostVersion` 一致、含扩展计数） |
-| 后端报告 | `sandbox` 为 `null` 且 `backends` 不含 `sandbox`；`runtime` 为已知值 |
-| `--backend sandbox`（包内无沙箱） | 非零退出并说明原因，不得静默退化为进程内执行 |
+| 后端报告 | `backends` 只含 `quickjs`/`dylib`，不含已移除的 `sandbox`；`runtime` 为已知值 |
+| `--backend sandbox`（已移除） | 非零退出并说明原因，不得静默退化为其他后端 |
 | stdio EOF | 进程及时退出且退出码 `0`，`<home>/run/` 无残留 |
 | stdout 纯净性 | 每一行都是合法 JSON-RPC 帧（`jsonrpc: "2.0"`、合法 `id`），启动横幅与诊断只在 stderr |
 | `host.shutdown` | 返回 `{"stopping": true}`，退出码 `0` |
 
-## 11. 消费者适配要点（版本 2）
+## 11. 消费者适配要点（版本 3）
 
 | 消费者 | 需要改动 |
 | --- | --- |
 | CLI | 下载与启动 `bin/ol-host`；删除一切 `oext-host` 引用；按第 5.2 节校验后再启动；`serve` 命令迁移或删除（C01/C03） |
-| HomeWorld | 下载源与启动参数改为 `bin/ol-host`；按根目录计算发现文件；不假定包内附带沙箱（F01） |
+| HomeWorld | 下载源与启动参数改为 `bin/ol-host`；按根目录计算发现文件（F01） |
 | Desktop | 按状态机区分未安装、未连接、连接中、已连接、失败（DT2/DT3） |
 | 构建脚本 | 使用 `package_release.py`/`verify_package.py` 生成与校验，不再手写清单与校验和 |
 
-迁移步骤（`oext-host` → `ol-host`）：替换可执行文件名与下载清单中的 `entry`/`files` 键；不修改 `host.*` 协议方法、`OEXT_*` 环境变量与安装根目录布局——本次更名不涉及协议、配置与数据目录的兼容性变更。
+迁移步骤（`oext-host` → `ol-host`）：替换可执行文件名与下载清单中的 `entry`/`files` 键；不修改 `host.*` 协议方法、`OEXT_*` 环境变量与安装根目录布局——本次更名不涉及协议、配置与数据目录的兼容性变更。版本 `3` 另需删除对 `sandbox` 字段与 `--backend sandbox` 的依赖，只使用 `quickjs`/`dylib`。

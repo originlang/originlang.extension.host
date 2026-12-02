@@ -2,7 +2,7 @@
 //!
 //! This backend loads a `cdylib` into the host process and adapts it to
 //! [`Runtime`]. It exists for one reason: first-party plugins are trusted, and
-//! paying a sandbox for trusted code buys nothing. Everything the host protects
+//! isolating trusted code buys nothing. Everything the host protects
 //! an extension *from* — a runaway loop, a corrupted heap, a hostile author —
 //! is out of scope here, because the plugin is written by the same people who
 //! write the host.
@@ -33,8 +33,8 @@
 //! can open a socket or read a file without asking. Routing its requests
 //! through [`originlang_ext_plugin_abi::HostVTable`] keeps one auditable path
 //! and one place for log attribution, but it is a convention, not a boundary.
-//! If that convention ever needs to become a boundary, the answer is a sandbox
-//! backend (WASM), not more checks here.
+//! If that convention ever needs to become a boundary, the answer is an
+//! isolated backend (WASM), not more checks here.
 //!
 //! # Memory
 //!

@@ -2,6 +2,20 @@
 
 本文件随版本发布手动维护（push tag 发布，不再使用 release-please 自动生成）。
 
+## Unreleased（2026-12-02）：移除进程外 sandbox 后端
+
+版本号未变（仍为 `0.1.0`），本次删除进程外执行能力，只保留进程内 QuickJS 与 dylib 后端。
+
+### 移除
+
+- 删除 `apps/sandbox`（`oext-sandbox` 执行体）与 `crates/runtime-process`（进程外后端、管道协议与 Job Object 收尸）；workspace 不再包含这两个成员。
+- `--backend` 不再接受 `sandbox`，可用值为 `auto|quickjs|dylib`；`auto` 只注册 QuickJS 与 dylib。
+- `host.hello` 不再返回 `sandbox` 字段；`host.info`/`host.hello` 的 `backends` 不再包含 `sandbox`。
+- 删除 `OEXT_SANDBOX_BIN` 环境变量与沙箱发现逻辑。
+- 协议方法表删除仅供沙箱链路使用的 `extension.load`、`extension.invoke`。
+- 发布清单升为 `schemaVersion: 3`，删除 `sandbox` 字段；打包脚本不再接受 `--sandbox-binary`，校验与冒烟不再检查沙箱，并拒绝把已移除的 `sandbox` 当作可用后端。
+- 删除 `crates/host/tests/sandbox.rs` 与 `crates/runtime-process/tests/backend.rs`；文档与架构说明同步改为两个进程内后端，不再声称进程隔离。
+
 ## Unreleased（2026-11-08）：服务入口更名 `oext-host` → `ol-host`，交付链落地
 
 版本号未变（仍为 `0.1.0`），本次是命名与交付链变更，协议未变。
@@ -11,7 +25,7 @@
 - 服务可执行文件 `oext-host` 更名为 `ol-host`（Windows `ol-host.exe`），Cargo 二进制目标同步改为 `ol-host`；`bin/ol-host` 成为唯一正式服务入口。
 - 旧名不提供别名或转发脚本。消费者需替换启动路径与下载清单里的 `entry`，迁移步骤见 `docs/service-contract.md` 第 1.2 节。
 - 不随本次改名调整：`host.*` 协议方法、Rust crate 名称（`originlang-ext-*`）、`OEXT_*` 环境变量、安装根目录布局。
-- `oext-sandbox` 名称与源码保持不变，但**不随本次发布**；包清单写 `sandbox: null`。
+- `oext-sandbox` 名称与源码当时保持不变，但**不随本次发布**；包清单写 `sandbox: null`。（该后端已在 2026-12-02 的变更中移除。）
 
 ### 发布链
 

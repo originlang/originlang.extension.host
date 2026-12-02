@@ -10,7 +10,7 @@
 //!   The QuickJS backend lives in its own crate, so a second backend can be
 //!   wired in without changing this one.
 //! - It is not a process supervisor. Extension code runs in-process; the
-//!   capability check is a host-level gate, not an OS sandbox.
+//!   capability check is a host-level gate, not an OS-level isolation boundary.
 //! - It exposes no network transport. `ol-host` and library embedders own the
 //!   transport; this crate owns the semantics.
 
@@ -25,8 +25,7 @@ pub mod router;
 pub use api::{capability, required_capability};
 pub use error::{HostError, HostResult};
 pub use host::{
-    ExtensionSummary, HOST_VERSION, Host, HostConfig, MAX_TIMER_DELAY_MS, SandboxInfo,
-    validate_topic,
+    ExtensionSummary, HOST_VERSION, Host, HostConfig, MAX_TIMER_DELAY_MS, validate_topic,
 };
 pub use logs::{LogBuffer, LogRecord};
 pub use paths::Paths;

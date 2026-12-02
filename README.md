@@ -1,23 +1,23 @@
 # OriginLang Extension Host
 
-以 Rust 实现的扩展宿主平台：负责扩展的**安装、授权、隔离执行、状态持久化、定时任务与事件分发**，并可经 JSON-RPC 对外提供服务。
+以 Rust 实现的扩展宿主平台：负责扩展的**安装、授权、受控执行、状态持久化、定时任务与事件分发**，并可经 JSON-RPC 对外提供服务。
 
-本仓库当前包含**库与两个执行体的源码**：宿主是 `originlang-ext-host` crate；服务入口是 `ol-host` 可执行文件（`apps/host`，2026-11-08 由 `oext-host` 更名），执行侧是 `oext-sandbox` 可执行文件（`apps/sandbox`）。`ol-host` 是独立交付的服务进程，可自行启动、握手、执行请求并退出，不依赖 `bootidea.cli`；CLI 与 HomeWorld 通过版本化协议连接它（见 [docs/service-contract.md](docs/service-contract.md) 与 [docs/release-contract.md](docs/release-contract.md)）。
+本仓库包含宿主库与唯一服务入口：宿主是 `originlang-ext-host` crate；服务入口是 `ol-host` 可执行文件（`apps/host`，2026-11-08 由 `oext-host` 更名）。`ol-host` 是独立交付的服务进程，可自行启动、握手、执行请求并退出，不依赖 `bootidea.cli`；CLI 与 HomeWorld 通过版本化协议连接它（见 [docs/service-contract.md](docs/service-contract.md) 与 [docs/release-contract.md](docs/release-contract.md)）。
 
-当前优先交付 `bin/ol-host`（Windows 为 `bin/ol-host.exe`）；`oext-sandbox` 是否由本仓库交付待定，不作为当前 Host 交付的前置条件，发布包默认不含沙箱。消费者不得假定发布包附带沙箱，应按发布清单（`sandbox` 字段）与运行期握手确认。
+当前交付 `bin/ol-host`（Windows 为 `bin/ol-host.exe`）。发布包只包含 Host 服务入口，不包含独立执行体。
 
-当前版本 `0.1.0`，提供三个执行后端：**进程外沙箱**（每实例一个 `oext-sandbox` 进程，需单独具备该执行体）、**进程内 QuickJS 工作线程**，以及给一等方插件用的**动态库**。`ol-host` 默认按清单里的 `runtime` 字段逐个路由，一份进程里可以同时跑脚本插件与原生插件；取舍见 [docs/backends.md](docs/backends.md)。
+当前版本 `0.1.0`，提供两个执行后端：**进程内 QuickJS 工作线程**，以及给一等方插件用的**动态库**。`ol-host` 默认按清单里的 `runtime` 字段逐个路由，一份进程里可以同时跑脚本插件与原生插件；取舍见 [docs/backends.md](docs/backends.md)。原进程外 sandbox 后端已移除。
 
 ## 特性
 
 | 能力 | 现状 |
 | --- | --- |
 | 扩展格式 | `extension.json` + `main.js`（或 `runtime: dylib` 时的 `main.dll`），安装时校验并记录 SHA-256 |
-| 执行隔离 | 沙箱后端下每扩展独立进程（Job Object / PDEATHSIG 收尸），可切回进程内线程；堆/栈/墙钟上限按清单配置。发布包默认不含沙箱执行体，此时 `host.hello` 报告 `sandbox: null`，宿主不声称进程隔离 |
-| 授权模型 | 清单声明能力，运维显式授予；加载与每次调用双重校验，裁决永远在父进程 |
+| 执行隔离 | 扩展在进程内运行；堆/栈/墙钟上限按清单配置，超时退役实例。宿主不声称进程隔离 |
+| 授权模型 | 清单声明能力，运维显式授予；加载与每次调用双重校验 |
 | 状态存储 | 按扩展 id 命名空间隔离，文件后端，原子写入 |
 | 定时任务 | 一次性/重复任务，归属扩展卸载时自动取消 |
-| 事件总线 | 主题订阅 + `onEvent:<topic>` 声明式激活，扩展间可通信（跨进程亦成立） |
+| 事件总线 | 主题订阅 + `onEvent:<topic>` 声明式激活，扩展间可通信 |
 | 传输 | stdio（嵌入式）、TCP 与 HTTP（网络传输均需令牌鉴权，写发现文件与单例锁） |
 | 完整性 | 安装后文件被修改会拒绝加载；签名覆盖清单、版本与代码哈希 |
 | 来源可信 | Ed25519 包签名 + 发布者信任库；可要求"必须由受信发布者签名" |
@@ -26,7 +26,7 @@
 
 ```sh
 cargo build --release
-export PATH="$PWD/target/release:$PATH"   # 让 bootidea 找到 oext-sandbox
+export PATH="$PWD/target/release:$PATH"   # 让 bootidea 找到 ol-host
 export OEXT_HOME="$PWD/tmp/home"          # 可选：默认走平台数据目录
 
 # 以下命令由 bootidea.cli 提供
@@ -96,9 +96,9 @@ cargo build --locked --release --target x86_64-unknown-linux-gnu -p originlang-e
 python3 .github/scripts/package_release.py --target x86_64-unknown-linux-gnu --dist dist
 ```
 
-包内不含 `oext-sandbox`，清单写明 `sandbox: null`；因此 `--backend sandbox` 会在启动时失败并说明原因，而不是静默退化成进程内执行。需要进程外沙箱时单独获取沙箱执行体，并用 `OEXT_SANDBOX_BIN` 或其同目录位置指给宿主。
+发布包只包含 `bin/ol-host`。可用的 `--backend` 取值为 `auto`、`quickjs`、`dylib`；已移除的 `sandbox` 会在启动时被拒绝并说明原因，而不是静默退化成其他后端。
 
-`bootidea run` / `bootidea serve` 默认使用进程外沙箱，需要 `oext-sandbox` 在 `PATH` 上（或用 `OEXT_SANDBOX_BIN` 指定完整路径）。调试时可用 `--backend quickjs` 回到同进程执行：
+`bootidea run` / `bootidea serve` 可通过 `--backend` 选择后端，默认 `auto` 按清单路由：
 
 ```sh
 bootidea --backend quickjs run ./demo --method hello
@@ -158,12 +158,10 @@ crates/scheduler         单线程串行调度器
 crates/session           令牌、发现文件、存活探测、单例锁
 crates/runtime           运行时后端 trait（宿主唯一依赖的执行抽象）
 crates/runtime-quickjs   QuickJS 引擎与进程内后端
-crates/runtime-process   进程外后端：拉起沙箱、管道协议、Job Object
 crates/runtime-dylib     动态库后端：加载一等方原生插件
 crates/plugin-abi        宿主与插件共用的 C ABI、信封与 panic 守卫
 crates/signing           Ed25519 包签名、密钥文件、发布者信任库
 crates/host              注册表、生命周期、Host API、事件、定时器
-apps/sandbox             oext-sandbox：只链接 protocol/runtime/quickjs 的执行体
 apps/host                ol-host：独立服务入口，承载传输与协议协商
 examples                 hello / timers / notes
 docs                     架构、协议、后端、安全、服务契约、发布契约
@@ -203,7 +201,6 @@ docs                     架构、协议、后端、安全、服务契约、发�
 | 从解压包冒烟（macOS `aarch64-apple-darwin`） | 已验证 |
 | Windows x64 / Linux x64 的构建、打包与冒烟 | 已接入 CI，**未在本地执行**（无对应平台与 Docker），待 CI 首跑确认 |
 | 正式发布（打 tag、GitHub Release） | **未执行**：本次不创建标签、不推送、不发版 |
-| `oext-sandbox` 是否纳入发布包 | 待定；当前清单固定 `sandbox: null` |
 | 关闭优雅期（5 秒）与关闭中 `-32022`、通配绑定的发现地址 | 待办（见服务契约第 12 节 M-05、M-10） |
 
 ## 文档
@@ -216,9 +213,9 @@ docs                     架构、协议、后端、安全、服务契约、发�
 
 ## 已知边界
 
-- 发布包默认不含沙箱执行体：`--backend auto` 只启用 `quickjs`/`dylib`，`host.hello` 报告 `sandbox: null`，此时**没有进程隔离**。
-- 沙箱进程与宿主**同一用户**：能读该用户可读的一切。要收紧需受限令牌 / AppContainer / seccomp，见安全文档。`--backend quickjs` 会退回同进程，此时引擎缺陷等同宿主缺陷。
-- 无 CPU 配额计量，只有墙钟超时（引擎中断 + 父进程杀进程兜底）；无文件与网络能力（方向见安全文档）。
+- 扩展在进程内执行，**没有进程隔离**：引擎缺陷等同宿主缺陷。要收紧需受限令牌 / AppContainer / seccomp，见安全文档。
+- 扩展与宿主**同一用户**：能读该用户可读的一切。dylib 插件更直接共享宿主地址空间，只用于可信代码。
+- 无 CPU 配额计量，只有墙钟超时（引擎中断）；无文件与网络能力（方向见安全文档）。
 - 定时器不持久化，重启后不恢复；事件投递在实例繁忙时跳过并记日志，不排队。
 - 签名覆盖 `extension.json` 与入口脚本，不覆盖包内其他文件；未实现远程仓库与发布者撤销列表。
 
@@ -277,6 +274,6 @@ workspace 根通过 `[workspace.package].version` 声明统一版本，全部成
 
 工具链由 `rust-toolchain.toml` 指定，Cargo 使用 `--locked`，需提交 Cargo.lock。
 
-打包只走一个脚本（`.github/scripts/package_release.py`），正式版与 nightly 共用：包内为 `bin/ol-host`、`manifest.json`、`SHA256SUMS`、`docs/`、`examples/`（nightly 另加 `build-info.json`），Windows 出 ZIP、Linux 出 tar.gz，并旁挂 `<archive>.sha256`。本包不含 `oext-sandbox`，清单写 `sandbox: null`；沙箱源码仍在本仓库，是否纳入交付待定。内部 Rust 库不作为包内执行体；通用用户 CLI 由 `bootidea.cli` 独立发布。Linux 包在 Ubuntu 24.04 构建，需要兼容的 glibc；未提供 musl 包。
+打包只走一个脚本（`.github/scripts/package_release.py`），正式版与 nightly 共用：包内为 `bin/ol-host`、`manifest.json`、`SHA256SUMS`、`docs/`、`examples/`（nightly 另加 `build-info.json`），Windows 出 ZIP、Linux 出 tar.gz，并旁挂 `<archive>.sha256`。发布包只包含 Host 服务入口，不包含独立执行体。内部 Rust 库不作为包内执行体；通用用户 CLI 由 `bootidea.cli` 独立发布。Linux 包在 Ubuntu 24.04 构建，需要兼容的 glibc；未提供 musl 包。
 
 打包后立即从归档解压执行验收（`verify_package.py` + `smoke_host.py`），未通过则该平台不产出可用产物；发布阶段只做传输完整性检查，不重新打包。普通 CI 产物保留 14 天，发行产物保存到 GitHub Release。

@@ -56,11 +56,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'ol-host --version failed' }
           if (-not $version) { throw 'ol-host --version printed nothing' }
           Write-Host "ol-host $version"
-      # 沙箱不随本包交付；沙箱二进制仍会构建，供 workspace 测试与后续独立发布使用。
       - name: Package the release
         run: python .github/scripts/package_release.py --target $env:BUILD_TARGET --channel $env:BUILD_CHANNEL --dist dist
       # 从解压后的发布包验收：校验链、--version、host.hello、host.info、
-      # stdio EOF 清理退出、stdout 只有协议帧、缺沙箱时不虚报后端。
+      # stdio EOF 清理退出、stdout 只有协议帧、后端列表不含已移除的 sandbox。
       - name: Verify and smoke-accept the packaged artifact
         run: |
           $archives = Get-ChildItem -Path dist -File | Where-Object { $_.Name -match '\.(tar\.gz|zip)$' }

@@ -20,7 +20,6 @@ originlang-ext-manifest.workspace = true
 originlang-ext-protocol.workspace = true
 originlang-ext-runtime.workspace = true
 originlang-ext-runtime-dylib.workspace = true
-originlang-ext-runtime-process.workspace = true
 originlang-ext-runtime-quickjs.workspace = true
 originlang-ext-session.workspace = true
 serde.workspace = true

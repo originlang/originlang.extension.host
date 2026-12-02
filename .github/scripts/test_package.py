@@ -110,7 +110,7 @@ class Acceptance(Fixture):
     def test_fresh_package_verifies(self) -> None:
         manifest = verifying.verify_archive(self.archive)
         self.assertEqual(manifest["entry"], "ol-host")
-        self.assertIsNone(manifest["sandbox"])
+        self.assertNotIn("sandbox", manifest)
 
     def test_stage_directory_verifies_without_archive(self) -> None:
         verifying.verify_tree(self.stage)
@@ -119,6 +119,11 @@ class Acceptance(Fixture):
         self.assertIn("bin/ol-host", self.manifest["files"])
         self.assertEqual(self.manifest["protocolVersion"], "1")
         self.assertEqual(self.manifest["abiVersion"], 1)
+
+    def test_manifest_has_no_sandbox_payload(self) -> None:
+        self.assertNotIn("sandbox", self.manifest)
+        self.assertFalse(any(path.startswith("bin/oext-sandbox")
+                             for path in self.manifest["files"]))
 
 
 class Rejections(Fixture):
@@ -138,11 +143,6 @@ class Rejections(Fixture):
     def test_extra_file_outside_the_checksums_fails(self) -> None:
         (self.stage / "docs/EXTRA.md").write_text("smuggled\n", encoding="utf-8")
         with self.assertRaises(verifying.VerificationError):
-            verifying.verify_tree(self.stage)
-
-    def test_declared_sandbox_must_be_present(self) -> None:
-        self.rewrite_manifest(sandbox="oext-sandbox")
-        with self.assertRaisesRegex(verifying.VerificationError, "sandbox"):
             verifying.verify_tree(self.stage)
 
     def test_declared_entry_must_be_present(self) -> None:

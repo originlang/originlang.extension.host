@@ -3,8 +3,8 @@
 //! The host used to take a single provider, which made "which backend" a
 //! property of the binary rather than of the package. That is wrong once more
 //! than one backend exists: a first-party plugin wants the dynamic-library
-//! backend and a third-party plugin wants a sandbox, in the same process, at
-//! the same time.
+//! backend while a script plugin wants QuickJS, in the same process, at the
+//! same time.
 //!
 //! A router is itself a [`RuntimeProvider`], so the host keeps its single
 //! provider field and learns nothing new. The only behaviour worth noting is

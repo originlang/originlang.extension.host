@@ -5,8 +5,8 @@
 //! the authorization decision a single set lookup with no interpretation step.
 //!
 //! This is an in-process check. It bounds what an extension can do *through the
-//! host API*; it is not an OS sandbox. The QuickJS runtime is what supplies the
-//! isolation; see `docs/security.md`.
+//! host API*; it is not an OS-level isolation boundary. The QuickJS runtime
+//! supplies the resource limits; see `docs/security.md`.
 
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};

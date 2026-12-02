@@ -9,8 +9,8 @@ Verification chain (docs/release-contract.md §5), each level binding the next:
                          `manifest.json`
     3. manifest.files  = every payload file except `manifest.json` and
                          `SHA256SUMS`, cross-checked against SHA256SUMS
-    4. entry/sandbox/兼容矩阵 = declared entry really exists, a declared sandbox
-                         really exists, `sandbox: null` means no sandbox binary
+    4. entry/兼容矩阵 = declared entry really exists and is covered by the
+                         manifest
 
 Nothing has to hash itself, so the chain is always both producible and
 verifiable. A consumer that only receives loose files can run steps 2-4 on an
@@ -32,7 +32,7 @@ from pathlib import Path
 ENTRY_STEM = "ol-host"
 MANIFEST_FILE = "manifest.json"
 SUMS_FILE = "SHA256SUMS"
-SUPPORTED_SCHEMA = 2
+SUPPORTED_SCHEMA = 3
 REQUIRED_DOCS = ("docs/README.md", "docs/CHANGELOG.md",
                  "docs/service-contract.md", "docs/release-contract.md")
 FORBIDDEN_TOP_LEVEL = ("run", "state", "data", "logs")
@@ -138,8 +138,6 @@ def verify_tree(root: Path, *, expected_target: str | None = None) -> dict:
             raise VerificationError(f"manifest field {field!r} is missing or has the wrong type")
     if manifest["channel"] not in ("stable", "nightly"):
         raise VerificationError(f"unknown channel: {manifest['channel']!r}")
-    if not isinstance(manifest.get("sandbox"), (str, type(None))):
-        raise VerificationError("manifest field 'sandbox' must be a string or null")
     if expected_target and manifest["target"] != expected_target:
         raise VerificationError(
             f"manifest target {manifest['target']} does not match package name ({expected_target})"
@@ -160,20 +158,12 @@ def verify_tree(root: Path, *, expected_target: str | None = None) -> dict:
         if sums[relative] != digest:
             raise VerificationError(f"manifest.files disagrees with SHA256SUMS for {relative}")
 
-    # Step 4: the declared entry exists and is hashed; a sandbox is only
-    # declared when the binary is really in the package.
+    # Step 4: the declared entry exists and is hashed.
     entry_path = f"bin/{manifest['entry']}"
     if entry_path not in files:
         raise VerificationError(f"declared entry {entry_path} is not covered by manifest.files")
     if not (root / entry_path).is_file():
         raise VerificationError(f"declared entry {entry_path} does not exist in the package")
-    sandbox = manifest["sandbox"]
-    if sandbox is not None:
-        sandbox_path = f"bin/{sandbox}"
-        if not (root / sandbox_path).is_file():
-            raise VerificationError(f"manifest declares sandbox {sandbox_path}, but it is absent")
-        if sandbox_path not in files:
-            raise VerificationError(f"declared sandbox {sandbox_path} is not covered by manifest.files")
     for name in REQUIRED_DOCS:
         if name not in files:
             raise VerificationError(f"required document missing from package: {name}")
@@ -267,8 +257,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     print(f"OK   {manifest['name']} {manifest['version']} "
           f"({manifest['target']}, channel {manifest['channel']}, "
-          f"entry {manifest['entry']}, sandbox {manifest['sandbox']}, "
-          f"{len(manifest['files'])} files)")
+          f"entry {manifest['entry']}, {len(manifest['files'])} files)")
     return 0
 
 

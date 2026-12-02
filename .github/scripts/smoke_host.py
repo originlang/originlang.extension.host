@@ -11,14 +11,12 @@ delivered (docs/release-contract.md §10, docs/service-contract.md §13):
   * every stdout byte is a JSON-RPC frame: the startup banner and diagnostics
     stay on stderr
   * the handshake matches the manifest (protocol/api/abi) and honestly reports
-    the available backends - no sandbox, so `sandbox` is null and `sandbox` is
-    absent from `backends`
-  * `--backend sandbox` fails on a package that ships no sandbox, instead of
-    silently degrading to in-process execution
+    the available backends (`quickjs` and `dylib`, never a removed backend)
+  * the removed `sandbox` backend is rejected instead of silently degrading
   * `host.shutdown` still stops the process with exit code 0
 
-The script never needs a network, a CLI, or a sandbox binary; it drives only
-what the package itself contains.
+The script never needs a network or a CLI; it drives only what the package
+itself contains.
 """
 from __future__ import annotations
 
@@ -69,7 +67,7 @@ def run(binary: Path, args: list[str], *, stdin_text: str | None = None,
     environment = dict(os.environ)
     # Isolate the run from any ambient installation root so the checks only see
     # state produced by this package.
-    for name in ("OEXT_HOME", "OEXT_CONFIG", "OEXT_STATE_DIR", "OEXT_SANDBOX_BIN"):
+    for name in ("OEXT_HOME", "OEXT_CONFIG", "OEXT_STATE_DIR"):
         environment.pop(name, None)
     if home is not None:
         command.extend(["--home", str(home)])
@@ -170,12 +168,10 @@ def smoke(root: Path, manifest: dict) -> None:
 
         backends = hello.get("backends", [])
         check(isinstance(backends, list) and bool(backends), "hello reports available backends")
-        if manifest["sandbox"] is None:
-            check(hello.get("sandbox", "missing") is None,
-                  "hello reports sandbox: null when the package ships none")
-            check("sandbox" not in backends,
-                  f"hello does not advertise the sandbox backend ({backends})")
-        check(hello.get("runtime") in ("router", "quickjs", "dylib", "sandbox"),
+        check("sandbox" not in backends,
+              f"hello does not advertise the removed sandbox backend ({backends})")
+        check("sandbox" not in hello, "hello no longer carries a sandbox field")
+        check(hello.get("runtime") in ("router", "quickjs", "dylib"),
               f"hello reports a known runtime ({hello.get('runtime')})")
 
         # Nothing from the session may be left behind (§9.2 step 5).
@@ -183,12 +179,11 @@ def smoke(root: Path, manifest: dict) -> None:
         leftovers = sorted(path.name for path in run_dir.iterdir()) if run_dir.is_dir() else []
         check(not leftovers, f"stdio shutdown leaves no run/ state (found {leftovers})")
 
-        # A package without a sandbox must not pretend it has one.
-        if manifest["sandbox"] is None:
-            result = run(entry, ["--backend", "sandbox"], stdin_text="", home=home)
-            check(result.returncode != 0,
-                  "missing sandbox makes --backend sandbox fail instead of degrading")
-            check("ol-host" in result.stderr, "the sandbox failure is explained on stderr")
+        # The removed backend must be rejected, not silently mapped to another.
+        result = run(entry, ["--backend", "sandbox"], stdin_text="", home=home)
+        check(result.returncode != 0,
+              "the removed sandbox backend is rejected instead of degrading")
+        check("ol-host" in result.stderr, "the backend failure is explained on stderr")
 
         # Explicit shutdown still exits 0.
         frame = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "host.hello",

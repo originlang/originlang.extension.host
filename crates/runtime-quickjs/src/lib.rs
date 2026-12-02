@@ -14,9 +14,8 @@
 //!   invocation interrupts the engine and retires the worker, because an
 //!   interrupted engine must not be reused.
 //! - The engine still runs in-process: a QuickJS memory-safety bug is a host
-//!   bug. Use the sandbox backend (`originlang-ext-runtime-process`) when that
-//!   matters; this one is kept for trusted packages and for tests that need to
-//!   observe the engine directly.
+//!   bug. Only run trusted packages here, and prefer the `dylib` backend for
+//!   first-party native plugins.
 
 mod engine;
 
@@ -302,7 +301,7 @@ mod tests {
             .call("echo", Some(json!({"value": 1})), &[])
             .unwrap();
         assert_eq!(first["calls"], 1);
-        assert_eq!(first["node"], "undefined", "沙箱内不应存在 Node 全局对象");
+        assert_eq!(first["node"], "undefined", "引擎内不应存在 Node 全局对象");
         assert_eq!(first["require"], "undefined");
         assert_eq!(runtime.call("echo", None, &[]).unwrap()["calls"], 2);
         runtime.shutdown().unwrap();

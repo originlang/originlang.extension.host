@@ -5,9 +5,9 @@
 ## 职责与交付
 
 - Host 是扩展运行基础设施，负责安装、校验、授权、生命周期、后端路由、扩展存储、事件与定时任务。
-- 本仓库优先交付可独立下载和运行的 Host 服务 `bin/ol-host`（Windows 为 `bin/ol-host.exe`），并维护内部 Rust 库。`oext-sandbox` 的源码当前位于本仓库，是否由本仓库交付待定，不作为当前 Host 交付的前置条件。服务启动参数属于本项目，通用用户 CLI 属于 `bootidea.cli`。
+- 本仓库优先交付可独立下载和运行的 Host 服务 `bin/ol-host`（Windows 为 `bin/ol-host.exe`），并维护内部 Rust 库。发布包只包含 Host 服务入口，不包含独立的执行体。服务启动参数属于本项目，通用用户 CLI 属于 `bootidea.cli`。
 - `ol-host` 是唯一正式服务入口；旧名 `oext-host` 已取消且不提供别名。更名只涉及可执行文件与交付物：`host.*` 协议方法、Rust crate 名称（`originlang-ext-*`）、`OEXT_*` 环境变量与安装根目录布局都不随之调整。
-- 执行后端包括进程外 sandbox、进程内 QuickJS 和原生 dylib；明确区分资源限制、进程隔离与操作系统权限隔离。不含沙箱的发布包必须报告 `sandbox: null`，不得暗示具备进程隔离。
+- 执行后端包括进程内 QuickJS 和原生 dylib；明确区分资源限制与操作系统权限隔离。Host 不提供进程外执行体，不得暗示具备进程隔离。
 - dylib 插件共享宿主地址空间，仅用于可信代码，能力授权不能强制约束其直接文件或网络访问。
 
 ## 向其他项目提供能力
@@ -16,15 +16,14 @@
 bootidea.cli（独立运行）--可选下载与进程通信--> Host 独立服务
 Host --运行时加载--> harness.dll / 其他扩展
 HomeWorld（独立运行）--可选下载与进程通信--> Host 独立服务
-Host --按需启动--> oext-sandbox
 ```
 
 - Host 拥有服务进程入口和服务端通信协议；CLI 与 HomeWorld 通过版本化协议调用，不将宿主运行引擎编译进自身。
 - Harness 是独立发布的动态库插件。Host 不编译依赖 harness，也不内置其模型循环。
 - HomeWorld 不直接链接 Host 库，不加载 Rust 动态库，不通过 FFI 调用宿主。
 - CLI 与 HomeWorld 各自可下载 Host 发布包、启动或连接 Host；两者的基础功能均不得依赖 Host 的安装与运行。
-- Host 独立发布平台产物、版本及完整性校验信息，明确协议、插件 ABI 和沙箱兼容性。服务可执行文件名固定为 `ol-host`，发布清单的 `entry` 必须与之一致，不沿用 CLI 名称作为架构约定。
-- `oext-sandbox` 是执行体，不是完整宿主服务；Host 发布包是否包含它必须按真实产物说明。当前包不含沙箱，清单写 `sandbox: null`。
+- Host 独立发布平台产物、版本及完整性校验信息，明确协议与插件 ABI 兼容性。服务可执行文件名固定为 `ol-host`，发布清单的 `entry` 必须与之一致，不沿用 CLI 名称作为架构约定。
+- Host 发布包只包含服务入口 `bin/ol-host`；扩展在进程内执行，不得声称进程隔离。
 - stdio 协议输出不得混入日志；诊断写 stderr，stdin 关闭应触发清理退出。网络传输必须保留鉴权与明确的监听配置。
 
 ## 不属于本项目的工作
@@ -44,4 +43,4 @@ Host --按需启动--> oext-sandbox
 
 ## 迁移说明
 
-以上是目标架构约束。独立服务入口 `ol-host`（`apps/host`，原名 `oext-host`，2026-11-08 更名）已落地，承载 stdio/tcp/http 传输、`host.hello` 握手、协议版本协商、按根目录单例锁与退出码区分；改名不改变协议、配置与数据目录，消费者迁移步骤见 `docs/service-contract.md` 第 1.2 节。CLI/HomeWorld 迁移为协议客户端的后续工作（C01—C03、F01—F02）仍在推进，本文不代表消费端迁移已经完成。
+以上是目标架构约束。独立服务入口 `ol-host`（`apps/host`，原名 `oext-host`，2026-11-08 更名）已落地，承载 stdio/tcp/http 传输、`host.hello` 握手、协议版本协商、按根目录单例锁与退出码区分；改名不改变协议、配置与数据目录，消费者迁移步骤见 `docs/service-contract.md` 第 1.2 节。原进程外 sandbox 后端已移除，Host 只提供 QuickJS 与 dylib 后端。CLI/HomeWorld 迁移为协议客户端的后续工作（C01—C03、F01—F02）仍在推进，本文不代表消费端迁移已经完成。

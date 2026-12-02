@@ -79,10 +79,6 @@ pub mod method {
     // ---- 扩展进程/运行时侧（宿主调用） ----
     /// `extension.register` — 上报元数据，加载完成的标志。
     pub const EXTENSION_REGISTER: &str = "extension.register";
-    /// `extension.load` — 沙箱启动帧：携带源码与限额，返回时表示求值完成。
-    pub const EXTENSION_LOAD: &str = "extension.load";
-    /// `extension.invoke` — 调用扩展的一个方法。
-    pub const EXTENSION_INVOKE: &str = "extension.invoke";
     /// `extension.ping` — 存活探测。
     pub const EXTENSION_PING: &str = "extension.ping";
     /// `extension.shutdown` — 允许执行清理钩子后退出。
@@ -179,11 +175,9 @@ pub mod method {
         HOST_SELF_INFO,
     ];
 
-    /// 运行时边界方法（宿主 → 实例或沙箱），**不得**对客户端开放。
+    /// 运行时边界方法（宿主 → 实例），**不得**对客户端开放。
     pub const RUNTIME: &[&str] = &[
         EXTENSION_REGISTER,
-        EXTENSION_LOAD,
-        EXTENSION_INVOKE,
         EXTENSION_PING,
         EXTENSION_ACTIVATE,
         EXTENSION_DEACTIVATE,
@@ -772,10 +766,10 @@ mod tests {
             }
         }
         // 常量总数：加新方法时这里会先失败，提醒把名字接进某张表。
-        assert_eq!(seen.len(), 29, "方法名总数与分组表不一致");
+        assert_eq!(seen.len(), 27, "方法名总数与分组表不一致");
         for required in [
             method::HOST_SELF_INFO,
-            method::EXTENSION_INVOKE,
+            method::EXTENSION_REGISTER,
             method::HOST_SHUTDOWN,
         ] {
             assert!(seen.contains(&required), "{required} 未分组");

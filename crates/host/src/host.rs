@@ -38,15 +38,6 @@ pub const HOST_VERSION: &str = env!("CARGO_PKG_VERSION");
 /// Largest accepted timer delay: 24 hours.
 pub const MAX_TIMER_DELAY_MS: u64 = 24 * 60 * 60 * 1000;
 
-/// Identifies the discovered sandbox executable, reported by `host.hello`.
-#[derive(Debug, Clone, Serialize)]
-pub struct SandboxInfo {
-    /// Sandbox executable version.
-    pub version: String,
-    /// Absolute path of the sandbox executable.
-    pub path: String,
-}
-
 /// Public snapshot of one extension, returned by list/load/install.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -931,10 +922,8 @@ impl Host {
     /// `host.hello` payload: the negotiation handshake on every connection.
     ///
     /// Superset of [`Host::info`] plus the service protocol and plugin ABI
-    /// versions a client must compare before driving the host. `sandbox` is
-    /// `None` when the sandbox backend is unavailable, in which case the field
-    /// serializes to `null` so a client can tell "no sandbox" from "not asked".
-    pub fn hello(&self, sandbox: Option<SandboxInfo>) -> Value {
+    /// versions a client must compare before driving the host.
+    pub fn hello(&self) -> Value {
         let mut payload = self.info();
         let object = payload.as_object_mut().expect("info() is an object");
         object.insert(
@@ -942,12 +931,6 @@ impl Host {
             Value::String(PROTOCOL_VERSION.to_owned()),
         );
         object.insert("abiVersion".to_owned(), Value::Number(ABI_VERSION.into()));
-        object.insert(
-            "sandbox".to_owned(),
-            sandbox
-                .map(|info| json!({ "version": info.version, "path": info.path }))
-                .unwrap_or(Value::Null),
-        );
         payload
     }
 

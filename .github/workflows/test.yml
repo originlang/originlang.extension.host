@@ -31,8 +31,7 @@ jobs:
           ref: ${{ inputs.ref }}
       - name: Install repository toolchain
         run: rustup show active-toolchain
-      # Runtime tests require an actual sandbox binary next to target/debug.
-      - name: Build binaries for process integration tests
+      - name: Build workspace binaries
         run: cargo build --locked --workspace --bins
       - name: Smoke test the host service entry
         run: |

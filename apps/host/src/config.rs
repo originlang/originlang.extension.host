@@ -21,7 +21,6 @@ pub enum Transport {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Backend {
     Auto,
-    Sandbox,
     Quickjs,
     Dylib,
 }
@@ -30,11 +29,10 @@ impl Backend {
     fn parse(value: &str) -> Result<Self, String> {
         match value {
             "auto" => Ok(Backend::Auto),
-            "sandbox" => Ok(Backend::Sandbox),
             "quickjs" => Ok(Backend::Quickjs),
             "dylib" => Ok(Backend::Dylib),
             other => Err(format!(
-                "invalid backend '{other}' (expected auto|sandbox|quickjs|dylib)"
+                "invalid backend '{other}' (expected auto|quickjs|dylib)"
             )),
         }
     }
@@ -121,7 +119,7 @@ OPTIONS:
     --port <0..65535>              Bind port for tcp/http (default: 0 = auto)
     --home <PATH>                  Installation root
     --config <PATH>                TOML config file
-    --backend <auto|sandbox|quickjs|dylib>   Extension backend (default: auto)
+    --backend <auto|quickjs|dylib>   Extension backend (default: auto)
     --require-signature            Refuse unsigned or untrusted packages
     --log-level <LEVEL>            error|warn|info|debug|trace (default: info)
     --no-startup                   Do not load onStartup extensions
@@ -129,7 +127,7 @@ OPTIONS:
     --help                         Print this usage and exit
 
 ENVIRONMENT:
-    OEXT_HOME, OEXT_CONFIG, OEXT_STATE_DIR, OEXT_SANDBOX_BIN,
+    OEXT_HOME, OEXT_CONFIG, OEXT_STATE_DIR,
     OEXT_BACKEND, OEXT_REQUIRE_SIGNATURE, OEXT_LOG_LEVEL
 ",
         HOST_VERSION
@@ -298,7 +296,8 @@ mod tests {
     #[test]
     fn backend_and_level_names_parse() {
         assert_eq!(Backend::parse("auto").unwrap(), Backend::Auto);
-        assert_eq!(Backend::parse("sandbox").unwrap(), Backend::Sandbox);
+        assert_eq!(Backend::parse("quickjs").unwrap(), Backend::Quickjs);
+        assert!(Backend::parse("sandbox").is_err());
         assert!(Backend::parse("nope").is_err());
         assert_eq!(LogLevel::parse("debug").unwrap(), LogLevel::Debug);
         assert!(LogLevel::parse("nope").is_err());

@@ -1,9 +1,8 @@
 //! The QuickJS engine itself, independent of how its host calls travel.
 //!
 //! `Engine` owns one `JS Runtime` + `Context` and must stay on the thread that
-//! created it: `rquickjs` handles are not `Send`. Both backends respect that —
-//! the in-process provider parks an engine on a dedicated worker thread, the
-//! sandbox binary owns one on its main thread.
+//! created it: `rquickjs` handles are not `Send`. The provider therefore parks
+//! an engine on a dedicated worker thread and never moves it across threads.
 //!
 //! Everything an extension can reach is the callback passed to
 //! [`Engine::start`]: `__oextHost(method, json)` in JavaScript. Whether that
